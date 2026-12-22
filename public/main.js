@@ -1,5 +1,4 @@
-// AnyChat landing — page behaviour, shared by / (Transcript) and /switchboard. No dependencies.
-// Each block looks for its elements and does nothing when the page has none of them.
+// SetChat landing — page behaviour. No dependencies. Each block looks for its elements first.
 (function () {
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -80,59 +79,6 @@
   });
   firstScreen.forEach(function (el, i) { setTimeout(function () { el.classList.add('is-in'); }, reduced ? 0 : 120 + i * 140); });
 
-  // ── Transcript hero: the first question types itself ────
-  var heroQ = $('hero-q');
-  if (heroQ && !reduced) {
-    var full = heroQ.dataset.text;
-    heroQ.textContent = '';
-    heroQ.parentElement.classList.add('typing');
-    (async function () {
-      await sleep(300);
-      for (var i = 1; i <= full.length; i++) { heroQ.textContent = full.slice(0, i); await sleep(42 + Math.random() * 36); }
-      heroQ.parentElement.classList.remove('typing');
-    })();
-  }
-
-  // ── Switchboard hero: the active model slides along the rail; the reply re-streams ──
-  var rail = $('track');
-  if (rail && window.track) {
-    var stops = rail.querySelectorAll('.stop');
-    var thumb = $('thumb');
-    var tId = $('track-id'), tWhere = $('track-where'), tText = $('track-text');
-    var models = window.track.models;
-    var visible = true, wake = null;
-    new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; if (visible && wake) { wake(); wake = null; } }).observe(rail);
-    function setStop(i) {
-      stops.forEach(function (s, k) { s.classList.toggle('on', k === i); });
-      // Thumb width is one fifth of the rail; slide by whole stops (gap included).
-      var w = stops[0].getBoundingClientRect().width + 4;
-      thumb.style.transform = 'translateX(' + (i * w) + 'px)';
-    }
-    async function stream(el, text, pace) {
-      var words = text.split(' ');
-      el.textContent = '';
-      for (var i = 0; i < words.length; i++) { el.textContent += (i ? ' ' : '') + words[i]; await sleep(pace + Math.random() * pace); }
-    }
-    if (reduced) {
-      setStop(0);
-    } else {
-      (async function () {
-        var i = 0;
-        for (;;) {
-          if (!visible) await new Promise(function (r) { wake = r; });
-          await sleep(i === 0 ? 2200 : 3200);
-          i = (i + 1) % models.length;
-          setStop(i);
-          tId.textContent = models[i].id;
-          tWhere.textContent = models[i].where;
-          await sleep(300);
-          await stream(tText, models[i].text, 38);
-        }
-      })();
-      window.addEventListener('resize', function () { var on = rail.querySelector('.stop.on'); setStop(Number(on.dataset.i)); });
-    }
-  }
-
   // ── Spec sheet: rows open on hover with a fine pointer; tap, click or Enter toggles anywhere ──
   var spec = $('spec');
   if (spec) {
@@ -160,7 +106,22 @@
     }
   }
 
-  // ── Count-up for numbers (.stat-n on /, .big on /switchboard) ──
+  // ── Your move: the guides, corners and size label measure the real button (fonts change its width) ──
+  var mvBtn = document.querySelector('.mv-target .btn'), mvStage = document.querySelector('.move-stage');
+  if (mvBtn && mvStage) {
+    var fitGuides = function () {
+      var r = mvBtn.getBoundingClientRect();
+      if (!r.width) return;
+      mvStage.style.setProperty('--bw', r.width.toFixed(1) + 'px');
+      mvStage.style.setProperty('--bh', r.height.toFixed(1) + 'px');
+      var dim = $('mv-dim'); if (dim) dim.textContent = 'Button · ' + Math.round(r.width) + ' × ' + Math.round(r.height);
+    };
+    fitGuides();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitGuides);
+    window.addEventListener('resize', fitGuides);
+  }
+
+  // ── Count-up for numbers ──
   var countObs = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
       if (!e.isIntersecting) return;
@@ -176,31 +137,6 @@
   }, { threshold: .6 });
   document.querySelectorAll('[data-count]').forEach(function (el) { countObs.observe(el); });
 
-  // ── Closing: questions typed one after another, only while on screen ──
-  var ct = $('closing-typed');
-  if (ct && !reduced) {
-    var prompts = JSON.parse(ct.dataset.prompts || '[]');
-    var ctVisible = false, ctWake = null;
-    new IntersectionObserver(function (entries) {
-      ctVisible = entries[0].isIntersecting;
-      if (ctVisible && ctWake) { ctWake(); ctWake = null; }
-    }).observe(ct);
-    (async function () {
-      var k = 0;
-      for (;;) {
-        if (!ctVisible) await new Promise(function (r) { ctWake = r; });
-        await sleep(1900);
-        var shown = ct.textContent;
-        for (var d = shown.length - 1; d >= 0; d--) { ct.textContent = shown.slice(0, d); await sleep(12); }
-        await sleep(320);
-        k = (k + 1) % prompts.length;
-        var p = prompts[k];
-        for (var i = 1; i <= p.length; i++) { ct.textContent = p.slice(0, i); await sleep(38 + Math.random() * 34); }
-      }
-    })();
-  }
-
-  // ════════════════ /blueprint ════════════════
   var pad = function (n, w) { return String(n).padStart(w, '0'); };
   var stream = async function (el, text, pace, alive) {
     var words = text.split(' ');
@@ -212,139 +148,91 @@
     }
   };
 
-  // ── Model drum: click a name, scroll, drag, the thumbwheel or arrow keys; the window re-answers ──
-  var dialEl = $('dial');
-  if (dialEl && window.dial) {
-    var dModels = window.dial.models, dN = dModels.length;
-    var items = dialEl.querySelectorAll('.dr-i'), thumb = $('drum-thumb');
-    var dIdx = 0, dGen = 0, tried = { 0: true }, triedCount = 1, complete = false, prevOff = [], thumbY = 0;
-    var rows = document.querySelectorAll('.wf-r');
-    var winMain = document.querySelector('.win-main'), handText = $('hand-text');
-    // Autoplay: until someone touches the drum it rolls to the next model by itself, a few seconds after each
-    // answer has finished, so the motion and its effect are both visible. Any touch hands control over for good.
-    var auto = !reduced, autoTimer = null, inView = false;
-    var scheduleAuto = function (delay) {
-      clearTimeout(autoTimer);
-      if (!auto) return;
-      autoTimer = setTimeout(function () {
-        if (!auto) return;
-        if (!inView || document.hidden) { scheduleAuto(1500); return; }
-        setDial(dIdx + 1, false);
-      }, delay);
+  // ── Model picker: the app's own flow. Pill → popover → pick → Regenerate → the new model answers ──
+  var pill = $('win-model'), pop = $('mp');
+  if (pill && pop && window.dial) {
+    var pModels = window.dial.models, pN = pModels.length, pIdx = 0, pGen = 0;
+    var picks = Array.prototype.slice.call(pop.querySelectorAll('.mp-pick'));
+    var regen = $('wm-regen'), reply = $('wm-reply'), handText = $('hand-text');
+    var isOpen = function () { return pop.classList.contains('open'); };
+    var setOpen = function (on) {
+      pop.classList.toggle('open', on);
+      pill.setAttribute('aria-expanded', on ? 'true' : 'false');
+      picks.forEach(function (b) { b.classList.remove('hot'); });
     };
-    var stopAuto = function () {
-      if (!auto) return;
-      auto = false; clearTimeout(autoTimer);
-      var b = $('mod-auto'); if (b) b.classList.add('off');
-      if (handText && !complete) handText.textContent = 'Roll it to switch the model';
-    };
-    // Each name sits on a cylinder: its signed distance from the selected one sets the angle.
-    var layout = function () {
-      var R = 52, step = 40 * Math.PI / 180;
-      items.forEach(function (el, k) {
-        var off = k - dIdx;
-        if (off > dN / 2) off -= dN;
-        if (off < -dN / 2) off += dN;
-        var jump = prevOff[k] === undefined || Math.abs(prevOff[k] - off) > 2; // first paint, or wrapping round the back
-        if (jump) el.classList.add('jump');
-        var th = off * step, y = R * Math.sin(th), sc = Math.max(.15, Math.cos(th));
-        el.style.transform = 'translateY(' + y.toFixed(1) + 'px) scaleY(' + sc.toFixed(3) + ')';
-        el.style.opacity = off === 0 ? 1 : Math.abs(off) === 1 ? .6 : 0; // the chosen name and its two neighbours
-        el.classList.toggle('on', off === 0);
-        if (jump) { void el.offsetWidth; el.classList.remove('jump'); }
-        prevOff[k] = off;
-      });
-    };
-    var showFive = function () {
-      if (winMain) winMain.classList.add('five');
-      if (handText) handText.textContent = 'Five answers. That’s the point.';
-    };
-    var setDial = function (i, fromUser) {
-      var prev = dIdx;
-      dIdx = (i + dN) % dN;
-      var m = dModels[dIdx];
-      layout();
-      if (thumb && prev !== dIdx) { thumbY += ((dIdx - prev + dN) % dN === 1 ? -10 : 10); thumb.style.backgroundPosition = '0 ' + thumbY + 'px'; }
-      rows.forEach(function (r, k) { r.classList.toggle('cur', k === dIdx); });
-      dialEl.setAttribute('aria-valuenow', dIdx);
-      dialEl.setAttribute('aria-valuetext', m.id + ', ' + m.where);
-      var mw = $('mod-where');
-      if (mw) { mw.dataset.where = /mac/i.test(m.where) ? 'mac' : /key/i.test(m.where) ? 'key' : 'setapp'; mw.lastChild.textContent = m.where; }
+    var pick = function (i) {
+      pIdx = i;
+      var m = pModels[i], g = ++pGen, live = function () { return g === pGen; };
+      picks.forEach(function (b, k) { b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+      $('mp-cur').textContent = m.id;
+      pill.querySelector('.wm-id').textContent = m.id;
+      pill.setAttribute('aria-label', 'Model: ' + m.id);
       $('ro-id').textContent = m.id;
       $('ro-where').textContent = m.where;
-      // The model chip in the window's composer follows the drum, tinted by where the model runs.
-      var wm = $('win-model');
-      if (wm) {
-        wm.dataset.where = /mac/i.test(m.where) ? 'mac' : /key/i.test(m.where) ? 'key' : 'setapp';
-        wm.querySelector('.wm-id').textContent = m.id;
-        wm.classList.remove('pulse'); void wm.offsetWidth; wm.classList.add('pulse');
-      }
-      // Once every model has answered, the last one completes the set.
-      var finishing = false;
-      if (fromUser && !tried[dIdx]) {
-        tried[dIdx] = true; triedCount++;
-        finishing = triedCount === dN && !complete;
-        if (finishing) complete = true;
-      }
-      if (complete && !finishing) return; // the five answers are on screen; the drum now just points at one
-      var g = ++dGen, reply = $('wm-reply');
-      if (reduced) { $('ro-text').textContent = m.text; if (finishing) showFive(); return; }
-      if (reply) reply.classList.add('thinking');
-      sleep(380).then(function () {
-        if (g !== dGen) return;
-        if (reply) reply.classList.remove('thinking');
-        return stream($('ro-text'), m.text, 34, function () { return g === dGen; });
+      $('runs').className = 'runs mono w-' + (/mac/i.test(m.where) ? 'mac' : /key/i.test(m.where) ? 'key' : 'setapp');
+      if (reduced) { $('ro-text').textContent = m.text; return Promise.resolve(); }
+      return sleep(450).then(function () {
+        if (!live()) return;
+        regen.classList.add('press'); reply.classList.add('thinking');
+        return sleep(420);
       }).then(function () {
-        if (finishing) return sleep(900).then(showFive);
-        if (auto && g === dGen) scheduleAuto(2600);
+        if (!live()) return;
+        regen.classList.remove('press'); reply.classList.remove('thinking');
+        return stream($('ro-text'), m.text, 34, live);
       });
     };
-    // Pointer: a tap picks the name under it (or steps, on the thumbwheel); a vertical drag rolls the drum.
-    var startY = null, moved = false;
-    dialEl.addEventListener('pointerdown', function (e) { stopAuto(); startY = e.clientY; moved = false; dialEl.setPointerCapture(e.pointerId); });
-    dialEl.addEventListener('pointermove', function (e) {
-      if (startY === null) return;
-      var dy = e.clientY - startY;
-      if (Math.abs(dy) >= 26) { setDial(dIdx + (dy < 0 ? 1 : -1), true); startY = e.clientY; moved = true; }
+    // Autoplay: one lap through the models, each step shown as a person would do it. The first hover, click or
+    // key press on the picker hands control over for good; with reduced motion there is none.
+    var auto = !reduced, inView = false;
+    var stopAuto = function () { auto = false; };
+    var seen = async function (ms) { // waits, and holds while the window is off screen or the tab is hidden
+      await sleep(ms);
+      while (auto && (!inView || document.hidden)) await sleep(500);
+      return auto;
+    };
+    var lap = async function () {
+      for (var n = 1; n <= pN; n++) {
+        var next = n % pN;
+        if (!await seen(2600)) return;
+        setOpen(true);
+        if (!await seen(700)) return;
+        picks[next].classList.add('hot');
+        if (!await seen(750)) return;
+        setOpen(false);
+        await pick(next);
+      }
+      auto = false;
+    };
+    pill.addEventListener('click', function () { stopAuto(); setOpen(!isOpen()); });
+    [pill, pop].forEach(function (el) {
+      el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { stopAuto(); picks.forEach(function (b) { b.classList.remove('hot'); }); } });
+      el.addEventListener('focusin', stopAuto);
     });
-    dialEl.addEventListener('pointerup', function (e) {
-      if (startY === null) return;
-      startY = null;
-      if (moved) return;
-      var hit = document.elementFromPoint(e.clientX, e.clientY);
-      var item = hit && hit.closest && hit.closest('.dr-i');
-      if (item && Number(item.dataset.i) !== dIdx) setDial(Number(item.dataset.i), true);
-      else setDial(dIdx + 1, true);
+    picks.forEach(function (b, i) {
+      b.addEventListener('click', function () {
+        stopAuto(); setOpen(false); pill.focus({ preventScroll: true });
+        if (handText) handText.textContent = 'Same chat, new model';
+        if (i !== pIdx) pick(i);
+      });
     });
-    dialEl.addEventListener('pointercancel', function () { startY = null; });
-    var wheelAcc = 0, wheelLock = 0;
-    dialEl.addEventListener('wheel', function (e) {
-      e.preventDefault();
-      stopAuto();
-      var now = Date.now();
-      wheelAcc += e.deltaY;
-      if (Math.abs(wheelAcc) > 40 && now - wheelLock > 180) { setDial(dIdx + (wheelAcc > 0 ? 1 : -1), true); wheelAcc = 0; wheelLock = now; }
-    }, { passive: false });
-    dialEl.addEventListener('keydown', function (e) {
-      var k = e.key, next = null;
-      if (k === 'ArrowDown' || k === 'ArrowRight') next = dIdx + 1;
-      else if (k === 'ArrowUp' || k === 'ArrowLeft') next = dIdx - 1;
-      else if (k === 'Home') next = 0;
-      else if (k === 'End') next = dN - 1;
-      else if (k === 'Enter' || k === ' ') next = dIdx + 1;
-      if (next === null) return;
-      e.preventDefault();
-      stopAuto();
-      setDial(next, true);
-    });
-    layout();
-    var device = dialEl.closest('.device');
-    if (device && auto) {
+    document.addEventListener('pointerdown', function (e) { if (isOpen() && !pop.contains(e.target) && !pill.contains(e.target)) { stopAuto(); setOpen(false); } });
+    var onKey = function (e) {
+      if (e.key === 'Escape' && isOpen()) { e.preventDefault(); setOpen(false); pill.focus({ preventScroll: true }); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault(); stopAuto();
+      if (!isOpen()) setOpen(true);
+      var at = picks.indexOf(document.activeElement);
+      var to = at < 0 ? pIdx : (at + (e.key === 'ArrowDown' ? 1 : -1) + pN) % pN;
+      picks[to].focus({ preventScroll: true });
+    };
+    pill.addEventListener('keydown', onKey);
+    pop.addEventListener('keydown', onKey);
+    if (auto) {
       var started = false;
       new IntersectionObserver(function (entries) {
         inView = entries[0].isIntersecting;
-        if (inView && !started) { started = true; scheduleAuto(3200); }
-      }, { threshold: .5 }).observe(device);
+        if (inView && !started) { started = true; lap(); }
+      }, { threshold: .5 }).observe(pill.closest('.device'));
     }
   }
 

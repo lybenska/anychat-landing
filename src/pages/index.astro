@@ -1,20 +1,31 @@
 ---
-// AnyChat — landing page, "Transcript" design.
-// The whole page is a conversation: every section heading is the visitor's question, the content is the reply,
-// each reply signed by who answers (AnyChat, or one of the three places models run). Light grey, white cards,
-// black user bubbles, pastel tags: pink for Setapp AI+, amber for your own key, blue for on your Mac.
+// SetChat — landing page. After the precision-instrument look of metic.studio:
+// warm paper, one magenta signal (the app's Delight accent), Bricolage Grotesque display, Geist text, Geist Mono
+// captions with coordinates, a ruler down the left edge. The hero object is the app's own model picker; the
+// how-it-works is a pinned build that assembles one SetChat exchange on scroll, with a progress readout.
 // Product rules as on the other MacPaw landings: one CTA ("Try Free") on the first screen, no pricing, no testimonials
 // until there are real ones. Every claim is checked against the app (README › Keeping claims true).
 import { TRY_URL, APP_PAGE_URL, SITE_URL } from '../consts';
-import { icons, arrow, up, plus, check } from '../icons';
-import { title, description, ogTitle, ogImage, heroVariants, heroPoints, steps, sources, stats, features, privacy, faqs, closingPrompts } from '../data';
+import { icons, arrow, plus } from '../icons';
+import { title, description, ogTitle, ogImage, heroVariants, sources, stats, features, privacy, faqs, dial, build, principles, inside } from '../data';
 
-const senders: Record<string, { cls: string; name: string }> = {
-  sparkles: { cls: 'pink', name: 'Setapp AI+' },
-  key: { cls: 'amber', name: 'Your own key' },
-  cpu: { cls: 'blue', name: 'On your Mac' },
-};
+// The colour class says where each model runs.
+const whereCls = (w: string) => (/mac/i.test(w) ? 'mac' : /key/i.test(w) ? 'key' : 'setapp');
 
+// Build stage: a 1000 × 562 coordinate space, laid out in percentages so it scales with its box.
+const pos = (x: number, y: number, w: number, h: number) =>
+  `left:${x / 10}%;top:${(y / 5.62).toFixed(2)}%;width:${w / 10}%;height:${(h / 5.62).toFixed(2)}%`;
+const routes = [
+  { x: 290, label: 'Setapp AI+', sub: 'TLS · Setapp gateway', on: true },
+  { x: 515, label: 'Your provider', sub: 'TLS · your own key', on: false },
+  { x: 740, label: 'Your Mac', sub: '0 B leaves', on: false },
+];
+// Glyphs of the picker, as in the app: chip (model), check (selected), star (pinned).
+const svg = (cls: string, body: string) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const chip = svg('g-chip', '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 9.5h5v5h-5zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>');
+const check = svg('g-check', '<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+const star = svg('g-star', '<path fill="currentColor" d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z"/>');
+const sectionNames = { top: 'Intro', build: 'The build', models: 'Models', inside: 'Inside', features: 'Features', privacy: 'Privacy', setapp: 'Setapp', faq: 'FAQ', move: 'Your move' };
 const faqJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
@@ -23,7 +34,7 @@ const faqJsonLd = {
 const appJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'AnyChat',
+  name: 'SetChat',
   applicationCategory: 'UtilitiesApplication',
   operatingSystem: 'macOS 15',
   description,
@@ -38,11 +49,11 @@ const appJsonLd = {
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>{title}</title>
 <meta name="description" content={description} />
-<meta name="theme-color" content="#EEF0F4" />
+<meta name="theme-color" content="#F4F4F1" />
 <link rel="icon" type="image/png" href="/app-icon/AnyChat-64.png" />
 <link rel="apple-touch-icon" href="/app-icon/AnyChat-512.png" />
 <link rel="canonical" href={`${SITE_URL}/`} />
-<meta property="og:site_name" content="AnyChat" />
+<meta property="og:site_name" content="SetChat" />
 <meta property="og:title" content={ogTitle} />
 <meta property="og:description" content={description} />
 <meta property="og:type" content="website" />
@@ -59,23 +70,27 @@ const appJsonLd = {
 <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="/transcript.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Caveat:wght@600&display=swap" />
+<link rel="stylesheet" href="/styles.css" />
+<script is:inline>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 
-<!-- ─────────────────────────────  NAV  ──── -->
+<!-- Instrument chrome: ruler (left), section indicator (right), cursor readout. Decorative. -->
+<div class="ruler" id="ruler" aria-hidden="true"><div class="ruler-inner" id="ruler-inner"></div></div>
+<div class="sidedot" id="sidedot" aria-hidden="true"><span class="sidedot-track"></span><span class="sidedot-mark" id="sidedot-mark"><span id="sidedot-label">Intro</span></span></div>
+<div class="reticle" id="reticle" aria-hidden="true"><span class="reticle-ring"></span><span class="reticle-xy" id="reticle-xy">x 0 · y 0</span></div>
+
 <header class="nav" id="nav">
   <div class="nav-inner">
-    <a class="brand" href="#top" aria-label="AnyChat home"><img src="/app-icon/AnyChat-64.png" width="28" height="28" alt="" />AnyChat</a>
+    <a class="brand" href="#top" aria-label="SetChat home"><img src="/app-icon/AnyChat-64.png" width="26" height="26" alt="" />SetChat</a>
     <nav class="nav-links" id="nav-links" aria-label="Page sections">
-      <a href="#how">How it works</a>
+      <a href="#build">How it works</a>
       <a href="#models">Models</a>
       <a href="#features">Features</a>
       <a href="#privacy">Privacy</a>
-      <a href="#setapp">Setapp</a>
       <a href="#faq">FAQ</a>
-      <a class="btn nav-menu-cta" href={TRY_URL}>Try Free <Fragment set:html={arrow} /></a>
+      <a class="btn nav-menu-cta" href={TRY_URL}>Try Free <span class="btn-dot"><Fragment set:html={arrow} /></span></a>
       <span class="nav-menu-note">Sign up with Setapp</span>
     </nav>
     <a class="btn btn-sm nav-cta" href={TRY_URL} tabindex="-1" aria-hidden="true" title="Sign up with Setapp">Try Free</a>
@@ -84,163 +99,351 @@ const appJsonLd = {
   <div class="nav-backdrop" id="nav-backdrop"></div>
 </header>
 
-<main id="top" class="thread">
+<main>
 
 <!-- ─────────────────────────────  HERO  ──── -->
-<section class="turn hero" aria-label="Introduction">
-  <p class="you"><span id="hero-q" data-text="What is AnyChat?">What is AnyChat?</span></p>
-  <div class="reply reveal">
-    <p class="who"><i class="av black"></i><b>AnyChat</b><span>by MacPaw</span></p>
-    <h1><span id="hero-l1">Every model you use,</span><br /><span id="hero-l2">in one Mac app.</span></h1>
-    <p class="lede" id="hero-sub">Frontier models included with Setapp, your own API keys, or models that run on your Mac. Switch mid-conversation without losing a word.</p>
-    <ul class="tags">
-      <li class="tag pink">Setapp AI+ · included</li>
-      <li class="tag amber">Your own key</li>
-      <li class="tag blue">On your Mac · offline</li>
+<!-- Left: what it is, in plain words, and the three ways to reach a model. Right: a SetChat window that only
+     shows controls the app really has: the model pill in the composer, its popover (Current, Pinned, Explore models…)
+     and Regenerate. Picking a model presses Regenerate, and the reply is answered again by that model. -->
+<section class="hero" id="top" data-name={sectionNames.top}>
+  <div class="hero-copy">
+    <p class="eyebrow mono reveal"><i></i>AI chat app for Mac · by MacPaw</p>
+    <h1 class="hero-h1 reveal"><span id="hero-l1">Every AI model,</span><br /><span id="hero-l2">in one Mac chat.</span></h1>
+    <p class="hero-sub reveal" id="hero-sub">Claude, GPT, Gemini and more, included with Setapp. No API keys to paste. Or use your own keys, or models that run on your Mac.</p>
+    <ul class="ways reveal" aria-label="Three ways to reach a model">
+      <li class="w-setapp"><i></i><b>Included with Setapp</b><span>no keys needed</span></li>
+      <li class="w-key"><i></i><b>Your own API keys</b><span>OpenAI, Anthropic, Gemini…</span></li>
+      <li class="w-mac"><i></i><b>On your Mac</b><span>private, works offline</span></li>
     </ul>
-    <div class="cta-row">
-      <a class="btn" id="hero-cta" href={TRY_URL}>Try Free <Fragment set:html={arrow} /></a>
-      <p class="cta-note">Sign up with Setapp · <a href="#setapp">How that works</a></p>
+    <div class="cta-row reveal">
+      <a class="btn" id="hero-cta" href={TRY_URL}>Try Free <span class="btn-dot"><Fragment set:html={arrow} /></span></a>
+      <a class="btn btn-ghost" href="#build">See how it works <span class="btn-dot"><Fragment set:html={arrow} /></span></a>
     </div>
-    <ul class="checks">
-      {heroPoints.map((p) => <li><span class="ck"><Fragment set:html={check} /></span>{p}</li>)}
-    </ul>
+    <p class="cta-note mono reveal">Sign up with Setapp · macOS 15 or later</p>
   </div>
-  <p class="note reveal">Made by <b>MacPaw</b>, the team behind CleanMyMac and Setapp · No API keys needed · Conversations stay on your Mac</p>
+
+  <!-- Mirrors ModelPickerView.swift in the app. Anything the app does not have stays outside the window frame. -->
+  <div class="hero-stage reveal">
+    <div class="device">
+      <div class="win">
+        <div class="win-bar" aria-hidden="true"><span class="tl"></span><span class="tl"></span><span class="tl"></span><span class="win-title">SetChat</span></div>
+        <div class="win-body">
+          <aside class="win-side" aria-hidden="true">
+            <p class="ws-h">Chats</p>
+            <p class="ws-r on">Friendlier tone</p><p class="ws-r">Q3 board review</p><p class="ws-r">Lisbon, three days</p><p class="ws-r">Fix this error</p>
+          </aside>
+          <div class="win-main">
+            <p class="wm-head" aria-hidden="true">Friendlier tone</p>
+            <p class="wm-user">{dial.question}</p>
+            <div class="wm-reply" id="wm-reply">
+              <p id="ro-text">{dial.models[0].text}</p>
+              <p class="wm-acts" aria-hidden="true"><span class="wm-ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3" /><path d="M20 4v7h-7" /></svg>Ask another model the same thing</span><span class="wm-regen" id="wm-regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3" /><path d="M20 4v7h-7" /></svg>Regenerate</span></p>
+            </div>
+            <div class="wm-composer">
+              <span class="wm-field" aria-hidden="true">Message SetChat…</span>
+              <span class="wm-send" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg></span>
+            </div>
+            <div class="wm-row">
+              <span class="wm-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
+              <span class="wm-gap"></span>
+              <button class="wm-model" id="win-model" type="button" aria-expanded="false" aria-controls="mp" aria-label={`Model: ${dial.models[0].id}`}><Fragment set:html={chip} /><span class="wm-id">{dial.models[0].id}</span><svg class="wm-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            </div>
+            <div class="mp" id="mp" role="group" aria-label="Choose a model">
+              <div aria-hidden="true">
+                <p class="mp-h">Current</p>
+                <p class="mp-r on"><Fragment set:html={check} /><span id="mp-cur">{dial.models[0].id}</span><Fragment set:html={star} /></p>
+              </div>
+              <p class="mp-h">Pinned</p>
+              {dial.models.map((m, i) => (
+                <button class={`mp-r mp-pick${i === 0 ? ' on' : ''}`} type="button" data-i={i} aria-pressed={i === 0 ? 'true' : 'false'}><Fragment set:html={chip} /><Fragment set:html={check} /><span>{m.id}</span><Fragment set:html={star} /></button>
+              ))}
+              <p class="mp-r mp-more" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg><span>Explore models…</span><svg class="mp-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class={`runs mono w-${whereCls(dial.models[0].where)}`} id="runs" aria-live="off"><i></i><span id="ro-id">{dial.models[0].id}</span><span class="runs-w" id="ro-where">{dial.models[0].where}</span></p>
+    <p class="hand" aria-hidden="true"><span id="hand-text">Switch models right here</span><svg viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 34C20 32 36 22 46 6" /><path d="M38 7l8-2 1 9" /></svg></p>
+  </div>
+  <script is:inline set:html={`window.dial = ${JSON.stringify(dial)};`} />
 </section>
 
-<!-- ─────────────────────────────  HOW IT WORKS  ──── -->
-<section class="turn" id="how">
-  <p class="you reveal">How does it work?</p>
-  {steps.map((s, i) => (
-    <div class="reply reveal">
-      <p class="who"><i class="av black"></i><b>AnyChat</b><span>step {i + 1} of {steps.length}</span></p>
-      <h2>{s.title}</h2>
-      <p class="lede">{s.text}</p>
-      <img class="shot" src={s.src} alt={s.alt} width="2000" height="1250" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+<!-- ─────────────────────────────  THE BUILD (how it works)  ──── -->
+<section class="build" id="build" data-name={sectionNames.build} style={`--steps:${build.length}`}>
+  <div class="build-pin">
+    <div class="build-head">
+      <p class="mono dim">The build<br /><span class="ink">From a question to an answer.</span></p>
+      <p class="pct-wrap"><span class="mono dim">Progress</span><span class="pct" id="pct">000<small>%</small></span></p>
     </div>
-  ))}
+
+    <div class="bp" id="bp" aria-hidden="true">
+      <svg class="bp-lines" viewBox="0 0 1000 562" preserveAspectRatio="none">
+        <!-- column guides over the main area -->
+        <g class="g-cols">{Array.from({ length: 12 }, (_, i) => <rect x={290 + i * 53.3} y="54" width="44" height="488" />)}</g>
+        <!-- window -->
+        <rect class="g-win" x="40" y="20" width="920" height="522" rx="12" />
+        <line class="g-win" x1="40" y1="54" x2="960" y2="54" />
+        <line class="g-side" x1="250" y1="54" x2="250" y2="542" />
+        <!-- step 1 guides: the composer's top edge and the content's left edge -->
+        <line class="g-red s1g" x1="0" y1="462" x2="1000" y2="462" />
+        <line class="g-red s1g" x1="290" y1="0" x2="290" y2="562" />
+        <line class="g-red g-dash s1g" x1="920" y1="0" x2="920" y2="562" />
+        <!-- step 3 routes, from the model pill to each destination -->
+        {routes.map((r) => <path class={`g-route${r.on ? ' on' : ''}`} d={`M840 424 C 840 300, ${r.x + 90} 300, ${r.x + 90} 162`} />)}
+      </svg>
+
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="coord s1g" style="left:29.4%;top:79.4%">x 290 · y 462</span>
+      <span class="coord s1g" style="left:76%;top:2%">x 920</span>
+      <span class="dim-v s1g" style={pos(266, 462, 14, 54)}><span>54</span></span>
+
+      <!-- composer -->
+      <div class="el composer" style={pos(290, 462, 630, 54)}><span class="typed" id="bp-typed"></span><span class="caret"></span><span class="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg></span></div>
+
+      <!-- step 2: model pill + picker -->
+      <div class="el pill" style={pos(740, 426, 180, 28)}><i></i>{dial.models[0].id}<span>▾</span></div>
+      <div class="el picker" style="left:70%;bottom:25.62%;width:22%">
+        <p class="pk-h">Current</p><p class="pk-r on">claude-opus-4-6</p>
+        <p class="pk-h">Pinned</p><p class="pk-r">gpt-5</p><p class="pk-r">gemini-2.5-pro</p><p class="pk-r">llama-3.2-3b</p>
+        <p class="pk-r pk-more">Explore models…</p>
+      </div>
+      <span class="note-r el-note2" style="left:52%;top:36%">⌘E · explore models</span>
+
+      <!-- step 3: destinations -->
+      {routes.map((r) => (
+        <div class={`el dest${r.on ? ' on' : ''}`} style={pos(r.x, 96, 180, 64)}><b>{r.label}</b><span>{r.sub}</span></div>
+      ))}
+
+      <!-- step 4: the exchange -->
+      <div class="el bub-you" style={pos(600, 82, 320, 40)}>{dial.question}</div>
+      <div class="el bub-ai" style={pos(290, 138, 520, 120)}><span class="who">{dial.models[0].id} · Setapp AI+</span><span id="bp-answer"></span></div>
+      <span class="note-r el-note4" style="left:29%;top:47.5%">streamed · ~34 tokens</span>
+
+      <!-- step 5: second opinion -->
+      <div class="el cmp" style={pos(290, 138, 630, 268)}>
+        <p class="cmp-h">Same question, two models</p>
+        <div class="cmp-c"><span class="who dim">{dial.models[0].id} · current</span><p>{dial.models[0].text}</p><span class="act">Keep current</span></div>
+        <div class="cmp-c on"><span class="who">{dial.models[3].id} · on your Mac · free</span><p>{dial.models[3].text}</p><span class="act">Use {dial.models[3].id}</span></div>
+      </div>
+
+      <!-- step 6: history on this Mac -->
+      <div class="el side" style={pos(40, 54, 210, 488)}>
+        <p class="sd-h">Chats</p>
+        <p class="sd-r on">Friendlier tone</p><p class="sd-r">Q3 board review</p><p class="sd-r">Lisbon, three days</p><p class="sd-r">Fix this error</p><p class="sd-r">Contract review</p>
+      </div>
+      <div class="el stamp" style={pos(52, 352, 236, 128)}><b>Stored on this Mac</b><span>Application Support · local</span><span>Keys · macOS Keychain</span><span class="red">0 B to SetChat servers</span></div>
+      <span class="done">Done. That’s SetChat.</span>
+    </div>
+
+    <div class="build-foot">
+      <div class="step-copy" aria-live="polite">
+        <p class="mono"><span class="red" id="step-n">01</span> <span class="rule"></span> {String(build.length).padStart(2, '0')}</p>
+        <h2 id="step-title">{build[0].title}</h2>
+        <p id="step-text">{build[0].text}</p>
+      </div>
+      <a class="skip mono" href="#principles">Skip the build ↓</a>
+    </div>
+  </div>
+  <!-- The same steps as plain text, for screen readers and no-JS. -->
+  <ol class="sr-only">{build.map((b) => <li><strong>{b.title}</strong> {b.text}</li>)}</ol>
+  <script is:inline set:html={`window.buildSteps = ${JSON.stringify(build)}; window.dialFirst = ${JSON.stringify(dial.models[0].text)};`} />
+</section>
+
+<!-- ─────────────────────────────  PRINCIPLES + STATEMENT  ──── -->
+<section class="sec" id="principles">
+  <div class="principles">
+    {principles.map((p) => <div class="reveal"><h3>{p.title}</h3><p>{p.text}</p></div>)}
+  </div>
+  <p class="statement reveal">Every model you use.<br />One window.<br />On your Mac.</p>
 </section>
 
 <!-- ─────────────────────────────  STATS  ──── -->
-<section class="turn">
-  <p class="you reveal">How many models are we talking about?</p>
-  <div class="reply reveal">
-    <p class="who"><i class="av black"></i><b>AnyChat</b></p>
-    <dl class="stats">
-      {stats.map((s) => (
-        <div class="stat">
-          <dt class="stat-n" data-count={s.n} data-suffix={s.suffix ?? ''}>{s.n}{s.suffix}</dt>
-          <dd>{s.label}</dd>
-        </div>
-      ))}
-    </dl>
-  </div>
-</section>
-
-<!-- ─────────────────────────────  MODELS  ──── -->
-<section class="turn" id="models">
-  <p class="you reveal">Where do the models run?</p>
-  {sources.map((s) => (
-    <div class={`reply reveal from-${senders[s.icon].cls}`}>
-      <p class="who"><i class={`av ${senders[s.icon].cls}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[s.icon]} /></i><b>{senders[s.icon].name}</b><span>{s.tag}</span></p>
-      <h2>{s.title}</h2>
-      <p class="lede">{s.line}</p>
-      <ul class="chips">{s.models.map((m) => <li>{m}</li>)}</ul>
-      <p class="foot">{s.foot}</p>
+<section class="sec stats">
+  {stats.map((s) => (
+    <div class="stat reveal">
+      <span class="mono dim">{s.label}</span>
+      <span class="stat-n" data-count={s.n} data-suffix={s.suffix ?? ''}>{s.n}{s.suffix}</span>
     </div>
   ))}
 </section>
 
-<!-- ─────────────────────────────  FEATURES  ──── -->
-<section class="turn" id="features">
-  <p class="you reveal">What else can it do?</p>
-  <div class="reply reveal wide">
-    <p class="who"><i class="av black"></i><b>AnyChat</b><span>tap a row for details</span></p>
-    <div class="feature-grid">
-      {features.map((f) => (
-        <details class="feature">
-          <summary>
-            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[f.icon]} /></span>
-            <span class="feature-text"><h3>{f.title}</h3><span class="line">{f.line}</span></span>
-            <span class="plus"><Fragment set:html={plus} /></span>
-          </summary>
-          <ul class="more">{f.more.map((m) => <li>{m}</li>)}</ul>
-        </details>
-      ))}
-    </div>
+<!-- ─────────────────────────────  MODELS  ──── -->
+<section class="sec" id="models" data-name={sectionNames.models}>
+  <div class="sec-head reveal"><h2>Where models run.</h2><p>Cloud, on-device, or both. SetChat treats them the same.</p></div>
+  <div class="cols3">
+    {sources.map((s, i) => (
+      <div class="col reveal">
+        <p class="mono"><span class="red">0{i + 1}</span> / {s.tag}</p>
+        <h3>{s.title}</h3>
+        <p class="col-line">{s.line}</p>
+        <ul class="chips">{s.models.map((m) => <li>{m}</li>)}</ul>
+        <p class="mono dim col-foot">{s.foot}</p>
+      </div>
+    ))}
+  </div>
+</section>
+
+<!-- ─────────────────────────────  INSIDE THE APP  ──── -->
+<section class="sec" id="inside" data-name={sectionNames.inside}>
+  <div class="sec-head row reveal"><h2>Inside the app.</h2><a class="mono link" href={TRY_URL}>Try it yourself ↗</a></div>
+  {inside.map((c, i) => (
+    <article class={`case reveal${i % 2 ? ' flip' : ''}`}>
+      <div class="case-copy">
+        <p class="mono dim">In the app · {c.tag}</p>
+        <h3>{c.title}</h3>
+        <p>{c.text}</p>
+        <ul class="chips">{c.chips.map((m) => <li>{m}</li>)}</ul>
+      </div>
+      <div class="case-pic"><img src={c.src} alt={c.alt} width="2000" height="1250" loading="lazy" decoding="async" /></div>
+    </article>
+  ))}
+</section>
+
+<!-- ─────────────────────────────  FEATURES (spec sheet)  ──── -->
+<section class="sec" id="features" data-name={sectionNames.features}>
+  <div class="sec-head reveal"><h2>The spec sheet.</h2><p>Eight things worth finding on day one. Point at a row, or tap it, for the detail.</p></div>
+  <!-- Rows open on hover with a pointer, on tap or Enter otherwise. Without JS every row is open. -->
+  <div class="spec" id="spec">
+    {features.map((f, i) => (
+      <div class="spec-row reveal">
+        <h3 class="spec-h"><button class="spec-head" type="button" aria-expanded="false" aria-controls={`spec-more-${i}`}>
+          <span class="mono red">{String(i + 1).padStart(2, '0')}</span>
+          <span class="spec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[f.icon]} /></span>
+          <span class="spec-title">{f.title}</span>
+          <span class="spec-line">{f.line}</span>
+          <span class="plus"><Fragment set:html={plus} /></span>
+        </button></h3>
+        <div class="spec-body" id={`spec-more-${i}`}><div><ul class="spec-more">{f.more.map((m) => <li>{m}</li>)}</ul></div></div>
+      </div>
+    ))}
   </div>
 </section>
 
 <!-- ─────────────────────────────  PRIVACY  ──── -->
-<section class="turn" id="privacy">
-  <p class="you reveal">Where do my words go?</p>
-  <div class="reply reveal from-blue">
-    <p class="who"><i class="av blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons.cpu} /></i><b>On your Mac</b></p>
-    <h2>Your conversations stay yours.</h2>
-    <p class="lede">There is no AnyChat server. Words leave your Mac only for the model you pick, for that message.</p>
-    <div class="egress" role="table" aria-label="Where your data goes">
-      {privacy.map((r) => (
-        <div class="e-row" role="row">
-          <span role="rowheader">{r.what}</span>
-          <span role="cell"><i class={`dot ${r.state}`}></i><b>{r.where}</b><small>{r.note}</small></span>
-        </div>
-      ))}
-    </div>
+<section class="sec privacy" id="privacy" data-name={sectionNames.privacy}>
+  <div class="privacy-l reveal">
+    <h2>Look closer<br />at your data.</h2>
+    <p>There is no SetChat server. Words leave your Mac only when you send them to a cloud model.</p>
+    <p class="zero"><span>0</span><small>B</small></p>
+    <p class="mono dim">to SetChat servers, ever</p>
+  </div>
+  <div class="ledger reveal" role="table" aria-label="Where your data goes">
+    {privacy.map((r) => (
+      <div class="lg-row" role="row">
+        <span role="rowheader">{r.what}</span><i class="leader" aria-hidden="true"></i>
+        <span role="cell"><b class={r.state === 'o' ? 'amber' : ''}>{r.where}</b><small class="mono">{r.note}</small></span>
+      </div>
+    ))}
   </div>
 </section>
 
 <!-- ─────────────────────────────  SETAPP  ──── -->
-<!-- Pictures: Setapp's official app screenshot; the sign-up and in-app pictures are KeyComposer's and stand in until AnyChat's listing exists. -->
-<section class="turn" id="setapp">
-  <p class="you reveal">Why does Try Free open Setapp?</p>
-  <div class="reply reveal wide">
-    <p class="who"><i class="av pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons.sparkles} /></i><b>Setapp AI+</b></p>
-    <h2>AnyChat ships through Setapp.</h2>
-    <p class="lede">Setapp is the place you get handpicked Mac, iOS and web apps, including MacPaw’s products. Three steps, then it’s one click away.</p>
-    <ol class="setapp-steps">
-      <li><img src="/assets/shots/setapp-signup-TEMP-keycomposer.webp" alt="Setapp sign-up page: continue with Google, Apple, or email" width="1600" height="1000" loading="lazy" decoding="async" /><h3><span>1</span>Create a Setapp account</h3><p>That’s where the Try Free button lands. It takes a minute.</p></li>
-      <li><img src="/assets/shots/setapp-home.webp" alt="The Setapp app on a Mac, showing its library of apps" width="1600" height="973" loading="lazy" decoding="async" /><h3><span>2</span>Install Setapp on your Mac</h3><p>One small app that installs and updates everything else.</p></li>
-      <li><img src="/assets/shots/setapp-app-TEMP-keycomposer.webp" alt="An app’s page inside the Setapp app, with its Install button" width="1600" height="1029" loading="lazy" decoding="async" /><h3><span>3</span>Open AnyChat</h3><p>It’s in your Setapp library, and the same account holds your AI coins.</p></li>
-    </ol>
-    <p class="foot">Already on Setapp? Search for AnyChat in the Setapp app, or open <a href={APP_PAGE_URL} target="_blank" rel="noopener">its Setapp page</a>. <a href="https://setapp.com" target="_blank" rel="noopener">More about Setapp</a>.</p>
-  </div>
+<!-- SetChat has no Setapp listing yet, so the three steps are drawn as schematics in the page's own language
+     rather than borrowed screenshots of another app. Swap in real captures once the listing exists. -->
+<section class="sec" id="setapp" data-name={sectionNames.setapp}>
+  <div class="sec-head reveal"><h2>Try Free goes through Setapp.</h2><p>Setapp is the place you get handpicked Mac, iOS and web apps, including MacPaw’s products.</p></div>
+  <ol class="cols3 setapp">
+    <li class="col reveal">
+      <div class="frame sk" aria-hidden="true">
+        <span class="sk-tag mono">setapp.com · sign up</span>
+        <div class="sk-card">
+          <p class="sk-title">Create your account</p>
+          <p class="sk-row"><i></i>Continue with Google</p>
+          <p class="sk-row"><i></i>Continue with Apple</p>
+          <p class="sk-row"><i></i>Continue with email</p>
+          <p class="sk-btn">Continue</p>
+        </div>
+        <span class="sk-dim mono">≈ 1 min</span>
+      </div>
+      <p class="mono"><span class="red">01</span> <span class="rule"></span> 03</p><h3>Create a Setapp account</h3><p class="col-line">That’s where the Try Free button lands. It takes a minute.</p>
+    </li>
+    <li class="col reveal">
+      <div class="frame sk" aria-hidden="true">
+        <span class="sk-tag mono">Setapp.app</span>
+        <div class="sk-win">
+          <div class="sk-bar"><i></i><i></i><i></i></div>
+          <div class="sk-body">
+            <div class="sk-side"><span></span><span></span><span></span><span></span></div>
+            <div class="sk-grid">{Array.from({ length: 8 }, (_, i) => <span class={i === 2 ? 'on' : ''}></span>)}</div>
+          </div>
+        </div>
+        <div class="sk-progress"><span class="mono">installing</span><i><b></b></i></div>
+      </div>
+      <p class="mono"><span class="red">02</span> <span class="rule"></span> 03</p><h3>Install Setapp on your Mac</h3><p class="col-line">One small app that installs and updates everything else.</p>
+    </li>
+    <li class="col reveal">
+      <div class="frame sk" aria-hidden="true">
+        <span class="sk-tag mono">Setapp › SetChat</span>
+        <div class="sk-app">
+          <img src="/app-icon/AnyChat-512.png" width="64" height="64" alt="" />
+          <div><p class="sk-name">SetChat</p><p class="sk-by mono">by MacPaw</p></div>
+          <p class="sk-open">Open</p>
+        </div>
+        <p class="sk-coins mono"><i></i>AI credits · same Setapp account</p>
+      </div>
+      <p class="mono"><span class="red">03</span> <span class="rule"></span> 03</p><h3>Open SetChat</h3><p class="col-line">It’s in your Setapp library, and the same account holds your AI credits.</p>
+    </li>
+  </ol>
+  <p class="foot-note reveal">Already on Setapp? Search for SetChat in the Setapp app, or open <a href={APP_PAGE_URL} target="_blank" rel="noopener">its Setapp page</a>. <a href="https://setapp.com" target="_blank" rel="noopener">More about Setapp</a>.</p>
 </section>
 
 <!-- ─────────────────────────────  FAQ  ──── -->
-<section class="turn" id="faq">
-  <p class="you reveal">Anything else I should know?</p>
-  <div class="reply reveal wide">
-    <p class="who"><i class="av black"></i><b>AnyChat</b><span>{faqs.length} common questions</span></p>
-    <div class="faq-list">
-      {faqs.map((f) => (
-        <details class="faq-item">
-          <summary>{f.q}<span class="plus"><Fragment set:html={plus} /></span></summary>
-          <p>{f.a}</p>
-        </details>
-      ))}
-    </div>
+<section class="sec faq" id="faq" data-name={sectionNames.faq}>
+  <h2 class="reveal">Answers before<br />your first question.</h2>
+  <div class="faq-list reveal">
+    {faqs.map((f, i) => (
+      <details class="faq-item">
+        <summary><span class="mono dim">{String(i + 1).padStart(2, '0')}</span>{f.q}<span class="plus"><Fragment set:html={plus} /></span></summary>
+        <p>{f.a}</p>
+      </details>
+    ))}
   </div>
 </section>
 
-<!-- ─────────────────────────────  CLOSING  ──── -->
-<section class="turn closing" aria-label="Get AnyChat">
-  <p class="you typing reveal"><span class="typed" id="closing-typed" data-prompts={JSON.stringify(closingPrompts)}>{closingPrompts[0]}</span></p>
-  <div class="reply reveal center">
-    <p class="who"><i class="av black"></i><b>AnyChat</b></p>
-    <h2>Ask anything. Pick any model.</h2>
-    <a class="btn btn-lg" href={TRY_URL}>Try Free <Fragment set:html={arrow} /></a>
-    <p class="cta-note">Sign up with Setapp · No API keys needed · macOS 15 or later</p>
+<!-- ─────────────────────────────  YOUR MOVE  ──── -->
+<section class="move" id="move" data-name={sectionNames.move}>
+  <div class="move-stage" aria-hidden="false">
+    <span class="mv-line h t" aria-hidden="true"></span><span class="mv-line h b" aria-hidden="true"></span>
+    <span class="mv-line v l" aria-hidden="true"></span><span class="mv-line v r" aria-hidden="true"></span>
+    <div class="mv-target">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <!-- Hover banner (mouse only): it grows out of the button and previews what Try Free leads to,
+           the way metic's "Start a project" unfolds into its own site. The button stays on top, at the
+           banner's bottom edge, so the click target never moves. -->
+      <div class="mv-banner" aria-hidden="true">
+        <div class="mvb-bar">
+          <span class="mvb-dots"><i></i><i></i><i></i></span>
+          <span class="mvb-addr mono"><i></i>SetChat · for Mac</span>
+          <span class="mvb-stats mono"><b>100+ models</b><b>0 B to us</b><b>macOS 15+</b></span>
+        </div>
+        <div class="mvb-body">
+          <div class="mvb-copy">
+            <p class="mvb-brand"><img src="/app-icon/AnyChat-64.png" width="22" height="22" alt="" />SetChat</p>
+            <p class="mvb-h">Ask anything.<br />Any model.</p>
+            <ol class="mvb-steps mono"><li>Sign up with Setapp</li><li>Install SetChat</li><li>Pick a model, ask</li></ol>
+          </div>
+          <div class="mvb-object"><img src="/app-icon/AnyChat-512.png" width="512" height="512" alt="" /></div>
+        </div>
+      </div>
+      <a class="btn btn-lg" href={TRY_URL}>Try Free <span class="btn-dot"><Fragment set:html={arrow} /></span></a>
+      <span class="mono red mv-dim" id="mv-dim">Button · 158 × 60</span>
+    </div>
+    <p class="hand hand-move" aria-hidden="true"><svg viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M56 6C40 6 22 14 10 30" /><path d="M10 20l0 11 10-2" /></svg>Go on, ask anything.</p>
   </div>
-  <div class="composer reveal" aria-hidden="true"><span>Message AnyChat…</span><span class="send"><Fragment set:html={up} /></span></div>
+  <div class="move-copy reveal">
+    <p class="mono"><span class="red">Your move.</span></p>
+    <h2>Everything above fits in one window.</h2>
+    <p>Press the button, install through Setapp, and ask your first question. Any model you like.</p>
+  </div>
 </section>
 
 </main>
 
 <footer>
   <div class="footer-inner">
-    <a class="brand" href="#top"><img src="/app-icon/AnyChat-64.png" width="22" height="22" alt="" />AnyChat</a>
-    <span>© 2026 MacPaw Way Ltd.</span>
+    <a class="brand" href="#top"><img src="/app-icon/AnyChat-64.png" width="22" height="22" alt="" />SetChat</a>
+    <span class="mono dim">© 2026 MacPaw Way Ltd. · Made in Kyiv</span>
     <nav class="footer-links" aria-label="Legal and help">
       <a href="https://macpaw.com/legal/policy" target="_blank" rel="noopener">Privacy Policy</a>
       <a href="https://macpaw.com/legal/ai-apps-terms-of-service" target="_blank" rel="noopener">Terms of Service</a>

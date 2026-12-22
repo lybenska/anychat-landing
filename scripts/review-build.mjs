@@ -17,13 +17,14 @@ for (const html of files.filter((f) => f.endsWith('.html'))) {
   let h = await readFile(html, 'utf8');
   refs += (h.match(/(?:href|src)="\/(?!\/)/g) ?? []).length;
   h = h.replace(/(href|src)="\/(?!\/)/g, `$1="${up}`);
+  h = h.replace(/url=\/(?=")/g, `url=${up || './'}`); // redirect pages (/blueprint → /)
   if (!/name="robots"/.test(h)) {
     h = h.replace('</head>', '<meta name="robots" content="noindex, nofollow" />\n</head>');
   }
   await writeFile(html, h);
 }
 
-// Stylesheets at the root of dist (styles.css, light.css).
+// Stylesheets at the root of dist (styles.css).
 let urls = 0;
 for (const css of files.filter((f) => f.endsWith('.css') && relative(dist, f).split(sep).length === 1)) {
   let c = await readFile(css, 'utf8');
